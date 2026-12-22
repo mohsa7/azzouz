@@ -24,7 +24,7 @@ jobs:
         run: flutter create --org com.azzouz --project-name azzouz azzouz_app
 
       - name: Copy main.dart
-        run: cp lib/main.dart azzouz_app/lib/main.dart
+        run: cp main.dart azzouz_app/lib/main.dart
 
       - name: Add packages
         working-directory: azzouz_app
