@@ -1,0 +1,75 @@
+name: Build Azzouz APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare project
+        run: |
+          set -euo pipefail
+          if [ ! -f "azzouz_app/pubspec.yaml" ]; then
+            flutter create --org com.azzouz --project-name azzouz azzouz_app
+          fi
+          test -f ./main.dart
+          cp ./main.dart azzouz_app/lib/main.dart
+
+      - name: Set app name and min Android version
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          manifest = Path("azzouz_app/android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          text = text.replace('android:label="azzouz"', 'android:label="عزوز"')
+          manifest.write_text(text, encoding="utf-8")
+
+          kts = Path("azzouz_app/android/app/build.gradle.kts")
+          if kts.exists():
+              t = kts.read_text(encoding="utf-8")
+              t = t.replace("minSdk = flutter.minSdkVersion", "minSdk = 21")
+              kts.write_text(t, encoding="utf-8")
+
+          groovy = Path("azzouz_app/android/app/build.gradle")
+          if groovy.exists():
+              t = groovy.read_text(encoding="utf-8")
+              t = t.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 21")
+              groovy.write_text(t, encoding="utf-8")
+          EOF
+
+      - name: Install dependencies
+        working-directory: azzouz_app
+        run: |
+          set -euo pipefail
+          flutter pub add flutter_tts
+          flutter pub get
+
+      - name: Build APK
+        working-directory: azzouz_app
+        run: flutter build apk --release --no-shrink
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: azzouz-release
+          path: azzouz_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
