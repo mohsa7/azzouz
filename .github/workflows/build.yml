@@ -19,12 +19,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Create Flutter project
         run: flutter create --org com.azzouz --project-name azzouz azzouz_app
 
       - name: Copy main.dart
-        run: cp main.dart azzouz_app/lib/main.dart
+        run: |
+          ls -la
+          cp main.dart azzouz_app/lib/main.dart
 
       - name: Add packages
         working-directory: azzouz_app
@@ -32,6 +35,15 @@ jobs:
 
       - name: Add microphone permission
         run: sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' azzouz_app/android/app/src/main/AndroidManifest.xml
+
+      - name: Set minSdk 23
+        run: |
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' azzouz_app/android/app/build.gradle.kts || true
+          grep -rn minSdk azzouz_app/android/app/ || true
+
+      - name: Get packages
+        working-directory: azzouz_app
+        run: flutter pub get
 
       - name: Build APK
         working-directory: azzouz_app
