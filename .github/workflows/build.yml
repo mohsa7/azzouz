@@ -33,15 +33,13 @@ jobs:
         run: |
           mkdir -p azzouz_app/assets
           pip install pillow
-          python3 -c "from PIL import Image; im=Image.open('IMG-20261223-WA0033.webp').convert('RGB'); im.save('azzouz_app/assets/azzouz.png'); Image.open('IMG-20261223-WA0058.webp').convert('RGB').save('azzouz_app/assets/azzouz2.png'); w,h=im.size; s=min(w,h); im.crop(((w-s)//2,(h-s)//2,(w+s)//2,(h+s)//2)).resize((1024,1024)).save('azzouz_app/assets/icon.png')"
-          python3 -c "p='azzouz_app/pubspec.yaml'; s=open(p).read(); s=s.replace('uses-material-design: true','uses-material-design: true\n  assets:\n    - assets/azzouz.png\n    - assets/azzouz2.png'); s+='\nflutter_launcher_icons:\n  android: true\n  image_path: assets/icon.png\n'; open(p,'w').write(s)"
+          python3 -c "from PIL import Image; im=Image.open('IMG-20261223-WA0033.webp').convert('RGB'); im.save('azzouz_app/assets/azzouz.png'); Image.open('IMG-20261223-WA0058.webp').convert('RGB').save('azzouz_app/assets/azzouz2.png'); w,h=im.size; s=min(w,h); icon=im.crop(((w-s)//2,(h-s)//2,(w+s)//2,(h+s)//2)); [icon.resize((z,z)).save(f'azzouz_app/android/app/src/main/res/mipmap-{d}/ic_launcher.png') for d,z in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]]"
+          rm -rf azzouz_app/android/app/src/main/res/mipmap-anydpi-v26
+          python3 -c "p='azzouz_app/pubspec.yaml'; s=open(p).read(); s=s.replace('uses-material-design: true','uses-material-design: true\n  assets:\n    - assets/azzouz.png\n    - assets/azzouz2.png'); open(p,'w').write(s)"
 
       - name: Add packages
         working-directory: azzouz_app
-        run: |
-          flutter pub add flutter_tts shared_preferences record audioplayers path_provider
-          flutter pub add --dev flutter_launcher_icons
-          dart run flutter_launcher_icons
+        run: flutter pub add flutter_tts shared_preferences record audioplayers path_provider
 
       - name: Add microphone permission
         run: sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' azzouz_app/android/app/src/main/AndroidManifest.xml
