@@ -12,6 +12,7 @@ bool childIsBoy = true;
 int childAge = 5;
 bool hasProfile = false;
 int arUnlocked = 0, enUnlocked = 0, numLevel = 1;
+double ttsVolume = 1.0;
 
 String get writeCmd => childIsBoy ? 'اكتب يا $childName' : 'اكتبي يا $childName';
 String get sayCmd => childIsBoy ? 'قول يا $childName' : 'قولي يا $childName';
@@ -27,13 +28,17 @@ Future<void> main() async {
   arUnlocked = p.getInt('arUnlocked') ?? 0;
   enUnlocked = p.getInt('enUnlocked') ?? 0;
   numLevel = p.getInt('numLevel') ?? 1;
+  ttsVolume = p.getDouble('ttsVolume') ?? 1.0;
   hasProfile = childName.isNotEmpty;
   runApp(const AzzouzApp());
 }
 
 final tts = FlutterTts();
 Future<void> speak(String text, String lang) async {
-  await tts.setLanguage(lang);
+  await tts.stop();
+  await tts.setLanguage(lang == 'ar' ? 'ar-SA' : lang);
+  await tts.setVolume(ttsVolume);
+  await tts.setPitch(1.1);
   await tts.setSpeechRate(0.42);
   await tts.speak(text);
 }
@@ -52,6 +57,8 @@ const arabic = <Item>[
   Item('ق','قمر','🌙'),Item('ك','كتاب','📖'),Item('ل','ليمون','🍋'),Item('م','موز','🍌'),
   Item('ن','نجمة','⭐'),Item('ه','هدية','🎁'),Item('و','وردة','🌹'),Item('ي','يد','✋'),
 ];
+
+const arabicNames = ['الألف','الباء','التاء','الثاء','الجيم','الحاء','الخاء','الدال','الذال','الراء','الزاي','السين','الشين','الصاد','الضاد','الطاء','الظاء','العين','الغين','الفاء','القاف','الكاف','اللام','الميم','النون','الهاء','الواو','الياء'];
 
 const english = <Item>[
   Item('A','Apple','🍎'),Item('B','Ball','⚽'),Item('C','Cat','🐱'),Item('D','Dog','🐶'),
@@ -152,7 +159,7 @@ class _RegisterPageState extends State<RegisterPage> {
         const SizedBox(height: 24),
         const Text('عمرك كام سنة؟', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
         Wrap(spacing: 10, children: [
-          for (var a = 3; a <= 8; a++)
+          for (var a = 2; a <= 8; a++)
             ChoiceChip(label: Text('$a', style: const TextStyle(fontSize: 28)),
               selected: age == a, onSelected: (_) => setState(() => age = a)),
         ]),
@@ -180,6 +187,45 @@ class _RegisterPageState extends State<RegisterPage> {
   );
 }
 
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('الإعدادات ⚙️')),
+    body: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
+      const AzzouzBoy(size: 90),
+      const Text('مستوى الصوت 🔊', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+      Slider(value: ttsVolume, min: 0, max: 1, divisions: 10,
+        label: '${(ttsVolume * 100).round()}%',
+        onChanged: (v) async {
+          setState(() => ttsVolume = v);
+          final p = await SharedPreferences.getInstance();
+          await p.setDouble('ttsVolume', v);
+        }),
+      Text('${(ttsVolume * 100).round()}%', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 20),
+      ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white,
+          minimumSize: const Size(280, 84)),
+        onPressed: () => speak('أهلا يا $childName، أنا عزوز، الصوت شغال', 'ar'),
+        icon: const Icon(Icons.volume_up, size: 36),
+        label: const Text('جرّب الصوت', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold))),
+      const SizedBox(height: 16),
+      ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white,
+          minimumSize: const Size(280, 84)),
+        onPressed: () => speak('Hello $childName, I am Azzouz', 'en-US'),
+        icon: const Icon(Icons.volume_up, size: 36),
+        label: const Text('Test English', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold))),
+    ])),
+  );
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
@@ -199,7 +245,10 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFFFF6E5),
       body: SafeArea(child: SingleChildScrollView(child: Column(children: [
-        const SizedBox(height: 24),
+        Align(alignment: Alignment.centerRight, child: IconButton(
+          icon: const Icon(Icons.settings, size: 44, color: Colors.deepOrange),
+          onPressed: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const SettingsPage())))),
         const AzzouzBoy(size: 110),
         const Text('عزوز', style: TextStyle(fontSize: 54, fontWeight: FontWeight.bold, color: Colors.deepOrange)),
         Text('أهلا يا $childName 👋', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
@@ -306,22 +355,31 @@ class LetterStagesPage extends StatefulWidget {
 class _LetterStagesPageState extends State<LetterStagesPage> {
   int stage = 0, attempt = 0;
   bool done = false;
+  List<Item> matchOptions = [];
   static const stageNames = ['شوف واسمع','انطق وسجّل صوتك','أشكال الحرف','امشي على الحرف','اكتب لوحدك','وصّل الحرف باسمه','اختبار الحرف'];
 
   Item get item => (widget.isArabic ? arabic : english)[widget.index];
+  String get letterName => widget.isArabic ? arabicNames[widget.index] : item.letter;
 
   void sayLetter() {
     speak(widget.isArabic
-      ? 'حرف ${item.letter}، ${item.letter} ${item.word}'
-      : 'Letter ${item.letter}. ${item.word}', widget.isArabic ? 'ar' : 'en-US');
+      ? 'هذا حرف ${arabicNames[widget.index]}، ${item.word}'
+      : 'This is letter ${item.letter}. ${item.word}', widget.isArabic ? 'ar' : 'en-US');
     setState(() => done = true);
   }
 
   Future<void> next() async {
     if (stage < 6) {
-      setState(() { stage++; done = stage == 2; attempt = 0; });
-      if (stage == 1) speak('$sayCmd حرف ${item.letter}', 'ar');
-      if (stage >= 3) speak('$writeCmd حرف ${item.letter}', 'ar');
+      setState(() {
+        stage++; done = stage == 2; attempt = 0;
+        if (stage == 5) {
+          final all = List<Item>.from(widget.isArabic ? arabic : english)
+            ..removeWhere((e) => e.letter == item.letter)..shuffle();
+          matchOptions = [item, all[0], all[1]]..shuffle();
+        }
+      });
+      if (stage == 1) speak('$sayCmd حرف $letterName', 'ar');
+      if (stage >= 3) speak('$writeCmd حرف $letterName', 'ar');
       return;
     }
     final p = await SharedPreferences.getInstance();
@@ -333,7 +391,7 @@ class _LetterStagesPageState extends State<LetterStagesPage> {
       enUnlocked = min(widget.index + 1, english.length - 1);
       await p.setInt('enUnlocked', enUnlocked);
     }
-    speak('$bravo، خلصت حرف ${item.letter} وخدت نجمة', 'ar');
+    speak('$bravo، خلصت حرف $letterName وخدت نجمة', 'ar');
     if (!mounted) return;
     showDialog(context: context, builder: (_) => AlertDialog(
       content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -375,7 +433,7 @@ class _LetterStagesPageState extends State<LetterStagesPage> {
             label: const Text('اسمع الحرف', style: TextStyle(fontSize: 28))),
         ]);
       case 1:
-        return RecordStage(item: item, isArabic: widget.isArabic,
+        return RecordStage(item: item, isArabic: widget.isArabic, letterName: letterName,
           onRecorded: () => setState(() => done = true));
       case 2:
         return Column(children: [
@@ -406,14 +464,11 @@ class _LetterStagesPageState extends State<LetterStagesPage> {
           child: WritingCanvas(key: ValueKey('$stage-$attempt'),
             faintLetter: stage == 3 ? item.letter : null, onDone: writingDone));
       case 5:
-        final all = List<Item>.from(widget.isArabic ? arabic : english)
-          ..removeWhere((e) => e.letter == item.letter)..shuffle();
-        final options = [item, all[0], all[1]]..shuffle();
         return Column(children: [
           Text(item.letter, style: const TextStyle(fontSize: 110, fontWeight: FontWeight.bold, color: Colors.deepOrange)),
           const Text('وصّل الحرف باسمه', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
-          for (final o in options)
+          for (final o in matchOptions)
             Padding(padding: const EdgeInsets.all(8), child: ElevatedButton(
               style: ElevatedButton.styleFrom(minimumSize: const Size(280, 84),
                 backgroundColor: done && o.letter == item.letter ? Colors.green : Colors.amber.shade200,
@@ -464,8 +519,9 @@ class _LetterStagesPageState extends State<LetterStagesPage> {
 class RecordStage extends StatefulWidget {
   final Item item;
   final bool isArabic;
+  final String letterName;
   final VoidCallback onRecorded;
-  const RecordStage({super.key, required this.item, required this.isArabic, required this.onRecorded});
+  const RecordStage({super.key, required this.item, required this.isArabic, required this.letterName, required this.onRecorded});
   @override
   State<RecordStage> createState() => _RecordStageState();
 }
@@ -513,8 +569,8 @@ class _RecordStageState extends State<RecordStage> {
     const SizedBox(height: 18),
     ElevatedButton.icon(
       onPressed: () => speak(widget.isArabic
-        ? 'حرف ${widget.item.letter}، ${widget.item.word}'
-        : 'Letter ${widget.item.letter}. ${widget.item.word}',
+        ? 'هذا حرف ${widget.letterName}، ${widget.item.word}'
+        : 'This is letter ${widget.item.letter}. ${widget.item.word}',
         widget.isArabic ? 'ar' : 'en-US'),
       icon: const Icon(Icons.volume_up, size: 34),
       label: const Text('اسمع عزوز', style: TextStyle(fontSize: 26))),
@@ -612,11 +668,11 @@ class NumberPage extends StatelessWidget {
         Padding(padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
             for (var i = 0; i < n; i++)
-              Text(emoji, style: const TextStyle(fontSize: 44)),
+              Text(emoji, style: TextStyle(fontSize: n > 10 ? 28 : 44)),
           ])),
         const SizedBox(height: 16),
         ElevatedButton.icon(
-          onPressed: () => speak('رقم $n، عد معايا يا $childName', 'ar'),
+          onPressed: () => speak('هيا نعد يا $childName، هذا رقم $n', 'ar'),
           icon: const Icon(Icons.volume_up, size: 34),
           label: const Text('اسمع الرقم وعدّ', style: TextStyle(fontSize: 26))),
         const SizedBox(height: 14),
@@ -643,6 +699,7 @@ class NumberQuizPage extends StatefulWidget {
 
 class _NumberQuizPageState extends State<NumberQuizPage> {
   late List<int> questions;
+  List<int> options = [];
   int index = 0, score = 0;
   bool finished = false;
 
@@ -651,6 +708,12 @@ class _NumberQuizPageState extends State<NumberQuizPage> {
     super.initState();
     final start = (widget.level - 1) * 10 + 1;
     questions = (List.generate(10, (i) => start + i)..shuffle()).take(5).toList();
+    makeOptions();
+  }
+
+  void makeOptions() {
+    final n = questions[index];
+    options = <int>{n, n + 1, n > 1 ? n - 1 : n + 2}.toList()..shuffle();
   }
 
   Future<void> answer(int o) async {
@@ -669,7 +732,7 @@ class _NumberQuizPageState extends State<NumberQuizPage> {
       }
       setState(() => finished = true);
     } else {
-      setState(() => index++);
+      setState(() { index++; makeOptions(); });
     }
   }
 
@@ -694,7 +757,6 @@ class _NumberQuizPageState extends State<NumberQuizPage> {
     }
     final n = questions[index];
     final emoji = countEmojis[n % countEmojis.length];
-    final options = <int>{n, n + 1, n > 1 ? n - 1 : n + 2}.toList()..shuffle();
     return Scaffold(
       appBar: AppBar(title: Text('عدّ واختار الرقم  •  ${index + 1} من ${questions.length}')),
       body: SingleChildScrollView(child: Column(children: [
@@ -703,7 +765,7 @@ class _NumberQuizPageState extends State<NumberQuizPage> {
         Padding(padding: const EdgeInsets.all(20),
           child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
             for (var i = 0; i < n; i++)
-              Text(emoji, style: const TextStyle(fontSize: 52)),
+              Text(emoji, style: TextStyle(fontSize: n > 10 ? 30 : 52)),
           ])),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (final o in options)
@@ -792,7 +854,7 @@ class _NumberMatchPageState extends State<NumberMatchPage> {
                   child: Wrap(alignment: WrapAlignment.center, spacing: 2, children: [
                     for (var i = 0; i < t; i++)
                       Text(countEmojis[t % countEmojis.length],
-                        style: TextStyle(fontSize: t > 10 ? 22 : 34)),
+                        style: TextStyle(fontSize: t > 4 ? 24 : 34)),
                   ])),
               ),
           ]),
@@ -829,7 +891,9 @@ class _WritingCanvasState extends State<WritingCanvas> {
       count++;
       cells.add('${(p.dx / size.width * 6).floor()}-${(p.dy / (size.height * 0.6) * 6).floor()}');
     }
-    final ok = count > 50 && cells.length >= 12;
+    final ok = childAge <= 4
+        ? count > 15 && cells.length >= 4
+        : count > 50 && cells.length >= 12;
     if (widget.onDone != null) {
       widget.onDone!(ok);
     } else {
@@ -847,15 +911,22 @@ class _WritingCanvasState extends State<WritingCanvas> {
       ]),
     Expanded(child: LayoutBuilder(builder: (_, box) {
       final size = Size(box.maxWidth, box.maxHeight);
+      final faint = widget.faintLetter ?? '';
       return GestureDetector(
         onPanUpdate: (d) => setState(() { points.add(d.localPosition); success = false; }),
         onPanEnd: (_) => points.add(null),
         child: Stack(children: [
           Positioned.fill(child: CustomPaint(painter: LinesPainter())),
           if (widget.faintLetter != null)
-            Center(child: Text(widget.faintLetter!,
-              style: TextStyle(fontSize: size.shortestSide * 0.95, fontWeight: FontWeight.bold,
-                color: Colors.orange.withValues(alpha: 0.22)))),
+            Center(child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: FittedBox(fit: BoxFit.contain,
+                child: Text(faint, maxLines: 1, softWrap: false,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: faint.length > 1 ? size.shortestSide * 0.6 : size.shortestSide * 0.95,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange.withValues(alpha: 0.22)))))),
           CustomPaint(size: size, painter: DrawPainter(points)),
         ]),
       );
@@ -990,7 +1061,7 @@ class DrawPainter extends CustomPainter {
   DrawPainter(this.points);
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.deepPurple..strokeWidth = 22
+    final paint = Paint()..color = Colors.deepPurple..strokeWidth = 36
       ..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
     for (var i = 0; i < points.length - 1; i++) {
       if (points[i] != null && points[i + 1] != null) {
@@ -1068,6 +1139,7 @@ class _MatchPageState extends State<MatchPage> {
                   }
                 },
                 builder: (_, __, ___) => Container(width: 150, height: 130, alignment: Alignment.center,
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: done.contains(t.letter) ? Colors.green.shade100 : Colors.amber.shade100,
                     borderRadius: BorderRadius.circular(28),
@@ -1101,8 +1173,16 @@ class _MathPageState extends State<MathPage> {
   int a = 2, b = 3, stars = 0;
   bool plus = true;
   String msg = '';
+  List<int> options = [];
 
   int get answer => plus ? a + b : a - b;
+
+  @override
+  void initState() { super.initState(); makeOptions(); }
+
+  void makeOptions() {
+    options = <int>{answer, answer + 1, answer > 0 ? answer - 1 : answer + 2}.toList()..shuffle();
+  }
 
   void newQ() {
     plus = rnd.nextBool();
@@ -1111,12 +1191,11 @@ class _MathPageState extends State<MathPage> {
     b = rnd.nextInt(max) + 1;
     if (!plus && b > a) { final t = a; a = b; b = t; }
     msg = '';
+    makeOptions();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final options = <int>{answer, answer + 1, answer > 0 ? answer - 1 : answer + 2}.toList()..shuffle();
-    return Scaffold(
+  Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: const Text('حساب')),
       body: SingleChildScrollView(child: Column(children: [
         const SizedBox(height: 12),
@@ -1124,9 +1203,20 @@ class _MathPageState extends State<MathPage> {
         Text('⭐' * stars, style: const TextStyle(fontSize: 30)),
         Text('$a ${plus ? '+' : '-'} $b = ؟',
           style: const TextStyle(fontSize: 64, fontWeight: FontWeight.bold, color: Colors.deepOrange)),
-        if (a <= 20) Text('🍎' * a, style: const TextStyle(fontSize: 30)),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+            for (var i = 0; i < a; i++)
+              Text(countEmojis[a % countEmojis.length],
+                style: TextStyle(fontSize: a > 10 ? 24 : 36)),
+          ])),
         if (!plus) Text('شيل منهم $b', style: const TextStyle(fontSize: 26)),
-        if (plus && b <= 20) Text('🍎' * b, style: const TextStyle(fontSize: 30)),
+        if (plus)
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+              for (var i = 0; i < b; i++)
+                Text(countEmojis[b % countEmojis.length],
+                  style: TextStyle(fontSize: b > 10 ? 24 : 36)),
+            ])),
         const SizedBox(height: 16),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (final o in options)
@@ -1134,7 +1224,7 @@ class _MathPageState extends State<MathPage> {
               style: ElevatedButton.styleFrom(minimumSize: const Size(96, 96),
                 backgroundColor: Colors.blue, foregroundColor: Colors.white),
               onPressed: () => setState(() {
-                if (o == answer) { stars++; msg = '⭐ $bravo ⭐'; speak(bravo, 'ar'); newQ(); }
+                if (o == answer) { stars++; newQ(); msg = '⭐ $bravo ⭐'; speak(bravo, 'ar'); }
                 else { msg = '$tryAgain 💪'; speak(tryAgain, 'ar'); }
               }),
               child: Text('$o', style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold)))),
@@ -1143,5 +1233,4 @@ class _MathPageState extends State<MathPage> {
         const SizedBox(height: 24),
       ])),
     );
-  }
 }
